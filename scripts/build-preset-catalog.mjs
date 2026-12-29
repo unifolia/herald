@@ -53,6 +53,7 @@ const catalog = Object.create(null);
 let deviceCount = 0;
 let ccCount = 0;
 let skipped = 0;
+let repeated = 0;
 
 for (const [manufacturer, devices] of Object.entries(raw)) {
   if (!devices || typeof devices !== "object") continue;
@@ -61,6 +62,7 @@ for (const [manufacturer, devices] of Object.entries(raw)) {
     if (!info || typeof info !== "object" || !Array.isArray(info.cc)) continue;
 
     const ccs = [];
+    const seen = new Set();
     for (const entry of info.cc) {
       if (!entry || typeof entry !== "object") continue;
       const name = typeof entry.name === "string" ? entry.name.trim() : "";
@@ -69,6 +71,12 @@ for (const [manufacturer, devices] of Object.entries(raw)) {
         skipped += 1;
         continue;
       }
+      const key = `${cc}|${name}`;
+      if (seen.has(key)) {
+        repeated += 1;
+        continue;
+      }
+      seen.add(key);
       ccs.push({ name, cc });
     }
 
@@ -107,6 +115,6 @@ console.log(
   `Wrote ${OUT}\n` +
     `  brands:  ${Object.keys(sorted).length}\n` +
     `  devices: ${deviceCount}\n` +
-    `  CCs:     ${ccCount} (skipped ${skipped} non-numeric/unnamed)\n` +
+    `  CCs:     ${ccCount} (skipped ${skipped} non-numeric/unnamed, ${repeated} repeated)\n` +
     `  size:    ${(bytes / 1024).toFixed(0)} KB`,
 );

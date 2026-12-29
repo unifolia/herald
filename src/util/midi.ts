@@ -2,6 +2,7 @@ export const MIDI_MIN_VALUE = 0;
 export const MIDI_MAX_VALUE = 127;
 export const MIDI_MIN_CHANNEL = 1;
 export const MIDI_MAX_CHANNEL = 16;
+export const MIDI_CC_WIRE_MS = 0.96;
 
 export const clampMidiValue = (value: number) =>
   Math.max(MIDI_MIN_VALUE, Math.min(MIDI_MAX_VALUE, value));

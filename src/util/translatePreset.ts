@@ -54,6 +54,21 @@ export const fetchPresetCatalog = (): Promise<PresetCatalog> => {
 const DEFAULT_CC_VALUE = 64;
 const DEFAULT_MIDI_CHANNEL = 1;
 
+const keepWithinLimit = (entries: CatalogCC[], maxBlocks: number) => {
+  if (entries.length <= maxBlocks) return entries;
+
+  const seenCCs = new Set<number>();
+  const firsts: CatalogCC[] = [];
+  const repeats: CatalogCC[] = [];
+  entries.forEach((entry) => {
+    (seenCCs.has(entry.cc) ? repeats : firsts).push(entry);
+    seenCCs.add(entry.cc);
+  });
+
+  const kept = new Set([...firsts, ...repeats].slice(0, maxBlocks));
+  return entries.filter((entry) => kept.has(entry));
+};
+
 // Translates data from openMIDI project
 // https://github.com/Morningstar-Engineering/openmidi
 export const translateDevice = (
@@ -67,7 +82,7 @@ export const translateDevice = (
       entry.name !== "" &&
       isMidiValue(entry.cc),
   );
-  const usable = valid.slice(0, maxBlocks);
+  const usable = keepWithinLimit(valid, maxBlocks);
 
   const inputs: MidiCCFormData[] = usable.map((entry, index) => ({
     id: index + 1,

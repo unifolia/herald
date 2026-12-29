@@ -1,4 +1,4 @@
-export const MAX_BLOCKS = 127;
+export const MAX_BLOCKS = 128;
 
 export const SEND_FLASH_MS = 400;
 

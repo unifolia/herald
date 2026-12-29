@@ -8,7 +8,7 @@ const useColorPicker = () => {
   useEffect(() => {
     if (!isPickerOpen) return;
 
-    const onPointerDownOutside = (e: MouseEvent) => {
+    const onPointerDownOutside = (e: PointerEvent) => {
       if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
         setIsPickerOpen(false);
       }
@@ -20,10 +20,10 @@ const useColorPicker = () => {
       }
     };
 
-    document.addEventListener("mousedown", onPointerDownOutside);
+    document.addEventListener("pointerdown", onPointerDownOutside, true);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDownOutside);
+      document.removeEventListener("pointerdown", onPointerDownOutside, true);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isPickerOpen]);

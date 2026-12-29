@@ -47,4 +47,22 @@ describe("translateDevice", () => {
     expect(preset.inputs).toHaveLength(3);
     expect(truncated).toBe(2);
   });
+
+  it("drops repeated CCs before unique ones when over the cap", () => {
+    const ccs = [
+      { name: "Type A", cc: 19 },
+      { name: "Type B", cc: 19 },
+      { name: "Type C", cc: 19 },
+      { name: "Mix", cc: 14 },
+    ];
+
+    const { preset, truncated } = translateDevice("Pedal", ccs, options);
+
+    expect(preset.inputs.map((input) => input.label)).toEqual([
+      "Type A",
+      "Type B",
+      "Mix",
+    ]);
+    expect(truncated).toBe(1);
+  });
 });

@@ -26,6 +26,18 @@ Blocks can send CC messages, which are often used to change individual parameter
 5. Move CC sliders or click **Send** on a PC block.
 6. Name and save the preset when the setup feels right.
 
+### Staying in Sync
+
+Herald keeps your device matched to what's on screen, so it sends CC values without being asked:
+
+- Choosing a device, or plugging the chosen one back in, sends every CC block's value.
+- Loading a preset sends every CC block's value.
+- Adding a CC block, or changing its channel or CC number, sends that block's value.
+
+PC messages are only ever sent when you click **Send**.
+
+It works the other way too: CC messages coming in from any connected MIDI input move the matching sliders.
+
 ### CC Blocks
 
 CC blocks send MIDI Control Change messages.
@@ -33,7 +45,8 @@ CC blocks send MIDI Control Change messages.
 - **Channel** selects MIDI channels 1-16.
 - **MIDI CC** selects CC numbers 0-127.
 - **Value** sends values 0-127 as the slider moves.
-- Click or focus the block's title to rename it.
+- Blocks with the same channel and CC number control the same thing, so they always share one value.
+- Click the block's title to rename it, or focus it and press Enter.
 - The color swatch opens a picker for a custom background.
 - Refer to your pedal or device's MIDI documentation for what CC message corresponds to what setting.
 
@@ -72,13 +85,19 @@ Built-in presets are scraped monthly from openMIDI, a community project driven b
 
 ## Advanced
 
-The 'Advanced' title is, admittedly, a slight misnomer. Advanced is an experimental section for the weird and the quirky. It currently comprises three modulators that randomize or gently shift block CC values.
+The 'Advanced' title is, admittedly, a slight misnomer. Advanced is an experimental section for the weird and the quirky. It currently comprises three modulators that change your CC block values:
+
+- **Randomize** gives every CC a new random value, once.
+- **Wave** sweeps each CC up and down around its current value, at its own speed.
+- **Drift** wanders slowly, one step at a time.
+
+Wave and Drift keep running until you switch them off, even while you're in another tab.
 
 ## Troubleshooting
 
 **No devices appear**
 
-Make sure the MIDI device or virtual port is connected before loading the app, then refresh the page. Also check that the browser has permission to use MIDI.
+Check that the MIDI device or virtual port is connected and that the browser has permission to use MIDI. Devices show up as you plug them in; if one doesn't, refresh the page. A refresh clears your blocks, so save your preset first.
 
 Web MIDI is generally supported, but check caniuse for information on your browser: https://caniuse.com/midi
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MidiCCFormData } from "../types";
 import {
+  alignSharedCCs,
   applyCCValues,
-  applyIncomingCC,
   getSharedMidiChannel,
   reconcileOrder,
   sortByOrder,
@@ -21,28 +21,34 @@ const ccForm = (
 
 const state = (inputs: MidiCCFormData[]) => ({ name: "Rig", inputs });
 
-describe("applyIncomingCC", () => {
+const message = (midiChannel: number, midiCC: number, value: number) => ({
+  midiChannel,
+  midiCC,
+  value,
+});
+
+describe("applyCCValues", () => {
   it("returns the previous state by identity when no block matches the CC", () => {
     const prev = state([ccForm({ id: 1 })]);
 
-    expect(applyIncomingCC(prev, 1, 2, 50)).toBe(prev);
+    expect(applyCCValues(prev, [message(1, 2, 50)])).toBe(prev);
   });
 
   it("returns the previous state by identity when no block matches the channel", () => {
     const prev = state([ccForm({ id: 1 })]);
 
-    expect(applyIncomingCC(prev, 2, 1, 50)).toBe(prev);
+    expect(applyCCValues(prev, [message(2, 1, 50)])).toBe(prev);
   });
 
   it("returns the previous state by identity when the block already holds the value", () => {
     const prev = state([ccForm({ id: 1, value: 50 })]);
 
-    expect(applyIncomingCC(prev, 1, 1, 50)).toBe(prev);
+    expect(applyCCValues(prev, [message(1, 1, 50)])).toBe(prev);
   });
 
   it("returns a new state when a matching block's value differs", () => {
     const prev = state([ccForm({ id: 1, value: 10 })]);
-    const next = applyIncomingCC(prev, 1, 1, 50);
+    const next = applyCCValues(prev, [message(1, 1, 50)]);
 
     expect(next).not.toBe(prev);
     expect(next.inputs[0].value).toBe(50);
@@ -53,7 +59,7 @@ describe("applyIncomingCC", () => {
       ccForm({ id: 1, midiCC: 1 }),
       ccForm({ id: 2, midiCC: 2 }),
     ]);
-    const next = applyIncomingCC(prev, 1, 1, 50);
+    const next = applyCCValues(prev, [message(1, 1, 50)]);
 
     expect(next.inputs[0]).not.toBe(prev.inputs[0]);
     expect(next.inputs[1]).toBe(prev.inputs[1]);
@@ -64,7 +70,7 @@ describe("applyIncomingCC", () => {
       ccForm({ id: 1, midiChannel: 1, midiCC: 7 }),
       ccForm({ id: 2, midiChannel: 2, midiCC: 7 }),
     ]);
-    const next = applyIncomingCC(prev, 2, 7, 90);
+    const next = applyCCValues(prev, [message(2, 7, 90)]);
 
     expect(next.inputs[0]).toBe(prev.inputs[0]);
     expect(next.inputs[1].value).toBe(90);
@@ -75,28 +81,61 @@ describe("applyIncomingCC", () => {
       ccForm({ id: 1, midiChannel: 3, midiCC: 7 }),
       ccForm({ id: 2, midiChannel: 3, midiCC: 7 }),
     ]);
-    const next = applyIncomingCC(prev, 3, 7, 90);
+    const next = applyCCValues(prev, [message(3, 7, 90)]);
 
     expect(next.inputs.map((form) => form.value)).toEqual([90, 90]);
-    expect(applyIncomingCC(next, 3, 7, 90)).toBe(next);
+    expect(applyCCValues(next, [message(3, 7, 90)])).toBe(next);
+  });
+
+  it("returns the previous state by identity when there is nothing to apply", () => {
+    const prev = state([ccForm({ id: 1 })]);
+
+    expect(applyCCValues(prev, [])).toBe(prev);
+  });
+
+  it("applies several messages at once", () => {
+    const prev = state([
+      ccForm({ id: 1, midiCC: 1 }),
+      ccForm({ id: 2, midiCC: 2 }),
+      ccForm({ id: 3, midiCC: 3 }),
+    ]);
+    const next = applyCCValues(prev, [message(1, 1, 20), message(1, 3, 30)]);
+
+    expect(next.inputs.map((form) => form.value)).toEqual([20, 10, 30]);
   });
 });
 
-describe("applyCCValues", () => {
-  it("returns the previous state by identity when nothing changes", () => {
-    const prev = state([ccForm({ id: 1, value: 10 })]);
+describe("alignSharedCCs", () => {
+  it("gives a joining block the value its channel and CC already hold", () => {
+    const prev = state([
+      ccForm({ id: 1, midiCC: 7, value: 64 }),
+      ccForm({ id: 2, midiCC: 7, value: 100 }),
+    ]);
 
-    expect(applyCCValues(prev, new Map())).toBe(prev);
-    expect(applyCCValues(prev, new Map([[1, 10]]))).toBe(prev);
-    expect(applyCCValues(prev, new Map([[99, 40]]))).toBe(prev);
+    expect(alignSharedCCs(prev, 1).inputs.map((form) => form.value)).toEqual([
+      100, 100,
+    ]);
   });
 
-  it("updates only the blocks named in the map", () => {
-    const prev = state([ccForm({ id: 1 }), ccForm({ id: 2 })]);
-    const next = applyCCValues(prev, new Map([[2, 77]]));
+  it("leaves a joining block alone when nothing shares its channel and CC", () => {
+    const prev = state([
+      ccForm({ id: 1, midiCC: 7, value: 64 }),
+      ccForm({ id: 2, midiCC: 8, value: 100 }),
+      ccForm({ id: 3, midiCC: 7, midiChannel: 2, value: 5 }),
+    ]);
 
-    expect(next.inputs[0]).toBe(prev.inputs[0]);
-    expect(next.inputs[1].value).toBe(77);
+    expect(alignSharedCCs(prev, 1)).toBe(prev);
+  });
+
+  it("settles a conflicting preset on the last block's value", () => {
+    const prev = state([
+      ccForm({ id: 1, midiCC: 7, value: 10 }),
+      ccForm({ id: 2, midiCC: 7, value: 90 }),
+    ]);
+
+    expect(alignSharedCCs(prev).inputs.map((form) => form.value)).toEqual([
+      90, 90,
+    ]);
   });
 });
 

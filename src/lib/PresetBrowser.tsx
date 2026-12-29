@@ -77,19 +77,20 @@ const PresetBrowser = ({
     [catalog, brand],
   );
 
-  const selectedCCs =
-    catalog && brand && device ? catalog[brand][device] : null;
-  const truncated = selectedCCs
-    ? Math.max(0, selectedCCs.length - maxBlocks)
-    : 0;
+  const selected = useMemo(
+    () =>
+      catalog && brand && device
+        ? translateDevice(presetName(brand, device), catalog[brand][device], {
+            backgroundColor,
+            maxBlocks,
+          })
+        : null,
+    [catalog, brand, device, backgroundColor, maxBlocks],
+  );
 
   const handleLoadDevice = () => {
-    if (!selectedCCs) return;
-    const { preset } = translateDevice(presetName(brand, device), selectedCCs, {
-      backgroundColor,
-      maxBlocks,
-    });
-    onLoadPreset(preset);
+    if (!selected) return;
+    onLoadPreset(selected.preset);
     onClose();
   };
 
@@ -187,10 +188,11 @@ const PresetBrowser = ({
                 </ModalSelect>
               </ModalField>
 
-              {truncated > 0 && (
+              {selected && selected.truncated > 0 && (
                 <ModalHint>
-                  this device has {selectedCCs!.length} controls; only the first{" "}
-                  {maxBlocks} will load.
+                  this device lists {maxBlocks + selected.truncated} controls;
+                  only {maxBlocks} will load. entries that repeat a CC number
+                  are dropped first.
                 </ModalHint>
               )}
 

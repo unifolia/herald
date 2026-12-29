@@ -13,6 +13,7 @@ import Navigation from "./lib/NavBar";
 import PresetBrowser from "./lib/PresetBrowser";
 import Device from "./lib/Device";
 import useMIDI, { type MidiStatus } from "./hooks/useMIDI";
+import useDeviceSync from "./hooks/useDeviceSync";
 import useDragReorder from "./hooks/useDragReorder";
 import usePresetBlocks from "./hooks/usePresetBlocks";
 import useModulation from "./hooks/useModulation";
@@ -53,7 +54,7 @@ const App = () => {
     presetGeneration,
     allItems,
     allFormsById,
-    handleIncomingCC,
+    setCCValue,
     handleAddCCInput,
     handleAddPCInput,
     handleRemoveCCForm,
@@ -68,8 +69,10 @@ const App = () => {
   } = usePresetBlocks(initialBackgroundColor, MAX_BLOCKS);
 
   const { status, deviceList, device, setDevice, sendCC, sendPC } = useMIDI({
-    onCC: handleIncomingCC,
+    onCC: setCCValue,
   });
+
+  useDeviceSync(device, forms.inputs, sendCC);
 
   const {
     activeModulation,
@@ -89,12 +92,10 @@ const App = () => {
   );
 
   const toggleColorScheme = useCallback(() => {
-    setColorScheme((currentScheme) => {
-      const nextScheme = currentScheme === "light" ? "dark" : "light";
-      saveColorSchemePreference(nextScheme);
-      return nextScheme;
-    });
-  }, []);
+    const nextScheme = colorScheme === "light" ? "dark" : "light";
+    saveColorSchemePreference(nextScheme);
+    setColorScheme(nextScheme);
+  }, [colorScheme]);
 
   const { orderedIds, draggedId, handlePointerDown, moveItem, registerRef } =
     useDragReorder(allItems, handleReorder);
@@ -164,10 +165,7 @@ const App = () => {
               backgroundColor={getDefaultBackgroundColor(colorScheme)}
               maxBlocks={MAX_BLOCKS}
               onClose={() => setIsLoadModalOpen(false)}
-              onLoadPreset={(preset) => {
-                setPresetState(preset);
-                setIsLoadModalOpen(false);
-              }}
+              onLoadPreset={setPresetState}
               onUploadFile={handleLoadPreset}
             />
           )}
@@ -186,6 +184,7 @@ const App = () => {
                     id={form.id}
                     onRemove={handleRemoveCCForm}
                     updateCCFormField={updateCCFormField}
+                    setCCValue={setCCValue}
                     midiChannel={form.midiChannel}
                     midiCC={form.midiCC}
                     value={form.value}
