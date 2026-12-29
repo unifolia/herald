@@ -68,7 +68,7 @@ export const GlobalStyles = createGlobalStyle<GlobalStyleProps>`
     margin: 0;
     display: flex;
     place-items: center;
-    min-width: 380px;
+    min-width: 320px;
     min-height: 100vh;
     font-family: ${theme.fonts.family};
     overflow-x: hidden;
@@ -169,14 +169,4 @@ export const BaseButton = styled.button`
     box-shadow: var(--shadow-button);
     color: var(--text-primary);
   }
-`;
-
-export const Label = styled.label`
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  height: 1px;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
 `;

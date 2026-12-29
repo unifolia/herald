@@ -20,20 +20,34 @@ const updateInputs = <T extends CCFormsState>(
   return changed ? { ...prev, inputs } : prev;
 };
 
-export const applyIncomingCC = <T extends CCFormsState>(
-  prev: T,
-  channel: number,
-  cc: number,
-  value: number,
-): T =>
-  updateInputs(prev, (form) =>
-    form.midiChannel === channel && form.midiCC === cc ? value : undefined,
-  );
+export type CCMessage = Pick<
+  MidiCCFormData,
+  "midiChannel" | "midiCC" | "value"
+>;
+
+export const bindingKey = ({
+  midiChannel,
+  midiCC,
+}: Pick<CCMessage, "midiChannel" | "midiCC">) => midiChannel * 128 + midiCC;
 
 export const applyCCValues = <T extends CCFormsState>(
   prev: T,
-  valuesById: Map<number, number>,
-): T => updateInputs(prev, (form) => valuesById.get(form.id));
+  messages: CCMessage[],
+): T => {
+  const values = new Map(
+    messages.map((message) => [bindingKey(message), message.value]),
+  );
+  return updateInputs(prev, (form) => values.get(bindingKey(form)));
+};
+
+export const alignSharedCCs = <T extends CCFormsState>(
+  prev: T,
+  joiningId?: number,
+): T =>
+  applyCCValues(
+    prev,
+    prev.inputs.filter((form) => form.id !== joiningId),
+  );
 
 export const reconcileOrder = (current: number[], proposed: number[]) => {
   const live = new Set(current);

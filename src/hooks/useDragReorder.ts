@@ -65,6 +65,7 @@ const useDragReorder = (
   );
   const [draggedId, setDraggedId] = useState<number | null>(null);
 
+  const itemsRef = useRef(items);
   const orderedIdsRef = useRef(orderedIds);
   const onCommitRef = useRef(onCommit);
   const itemElsRef = useRef(new Map<number, HTMLElement>());
@@ -84,6 +85,7 @@ const useDragReorder = (
   useEffect(() => () => cleanupRef.current?.(), []);
 
   useEffect(() => {
+    itemsRef.current = items;
     const newIds = items.map((i) => i.id);
     const liveIds = new Set(newIds);
 
@@ -216,7 +218,6 @@ const useDragReorder = (
     let activated = false;
     let finished = false;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
-    const originalOrder = [...orderedIdsRef.current];
 
     const activate = () => {
       activated = true;
@@ -384,23 +385,24 @@ const useDragReorder = (
       }, settleMs);
     };
 
-    const onCancel = (ce: PointerEvent) => {
-      if (ce.pointerId !== pointerId) return;
+    const revert = () => {
+      if (activated) {
+        const committedOrder = itemsRef.current.map((item) => item.id);
+        snapshotRects();
+        orderedIdsRef.current = committedOrder;
+        setOrderedIds(committedOrder);
+      }
       abort();
     };
 
-    const onWindowBlur = () => {
-      abort();
+    const onCancel = (ce: PointerEvent) => {
+      if (ce.pointerId === pointerId) revert();
     };
+
+    const onWindowBlur = () => revert();
 
     const onKeyDown = (ke: KeyboardEvent) => {
-      if (ke.key === "Escape") {
-        snapshotRects();
-        orderedIdsRef.current = originalOrder;
-        setOrderedIds(originalOrder);
-        setDraggedId(null);
-        abort(false);
-      }
+      if (ke.key === "Escape") revert();
     };
 
     cleanupRef.current = () => abort(false);

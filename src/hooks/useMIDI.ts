@@ -30,7 +30,10 @@ const getInitialStatus = (): MidiStatus =>
 const useMIDI = ({ onCC }: UseMIDIOptions = {}): UseMIDIReturn => {
   const [status, setStatus] = useState<MidiStatus>(getInitialStatus);
   const [deviceList, setDeviceList] = useState<MidiPortOption[]>([]);
-  const [device, setDevice] = useState("");
+  const [selectedId, setDevice] = useState("");
+  const device = deviceList.some((port) => port.id === selectedId)
+    ? selectedId
+    : "";
 
   const midiAccessRef = useRef<MIDIAccess | null>(null);
   const deviceRef = useRef(device);
@@ -50,10 +53,6 @@ const useMIDI = ({ onCC }: UseMIDIOptions = {}): UseMIDIReturn => {
     );
 
     setDeviceList(labelMidiPorts(outputs));
-
-    if (!outputs.some((output) => output.id === deviceRef.current)) {
-      setDevice("");
-    }
   }, []);
 
   const attachInputListeners = useCallback((midiAccess: MIDIAccess) => {

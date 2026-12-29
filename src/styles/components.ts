@@ -508,7 +508,7 @@ export const RemoveButton = styled.button`
     height: 1.5px;
     background: var(--text-secondary);
     border-radius: 1px;
-    transition: background ${theme.transitions.default};
+    transition: ${theme.transitions.default};
     transform-origin: center;
   }
 
@@ -883,6 +883,7 @@ export const SendButton = styled(BaseButton)`
   margin-top: 0;
   margin-bottom: ${theme.spacing.sm};
   align-self: center;
+  backdrop-filter: none;
 
   ${tileWide(css`
     height: ${tileSlotHeight};
@@ -997,7 +998,6 @@ export const ModalOverlay = styled.div`
 export const ModalCard = styled.div`
   box-sizing: border-box;
   width: 100%;
-  min-width: calc(380px - 2 * ${theme.spacing.md});
   max-width: 460px;
   max-height: calc(100vh - 2 * ${theme.spacing.xl});
   overflow-y: auto;

@@ -1,12 +1,10 @@
 import type { MidiCCFormData } from "../types";
+import { bindingKey, type CCMessage } from "./blocks";
 import { clampMidiValue } from "./midi";
 
-export type ModulationMode = "wave" | "drift" | null;
-
-export const WAVE_TICK_MS = 180;
+export const MODULATION_TICK_MS = 60;
 const WAVE_MIN_PERIOD_SECONDS = 9;
 const WAVE_MAX_PERIOD_SECONDS = 23;
-export const DRIFT_TICK_MS = 180;
 const DRIFT_MIN_DELAY_MS = 450;
 const DRIFT_MAX_DELAY_MS = 1400;
 const DRIFT_MIN_TRAVEL = 8;
@@ -18,6 +16,7 @@ export interface WaveConfig {
   angularVelocity: number;
   phase: number;
   startedAt: number;
+  steppedAt: number;
 }
 
 export interface DriftConfig {
@@ -72,6 +71,7 @@ export const createWaveConfig = (
     angularVelocity: (Math.PI * 2) / period,
     phase,
     startedAt: now,
+    steppedAt: now,
   };
 };
 
@@ -89,16 +89,19 @@ const getWaveValue = (config: WaveConfig, now: number) => {
   );
 };
 
-const stepTowardWaveValue = (currentValue: number, targetValue: number) => {
-  if (targetValue === currentValue) return currentValue;
-  return currentValue + Math.sign(targetValue - currentValue);
-};
-
 export const getWaveStep = (
   form: MidiCCFormData,
   config: WaveConfig,
   now: number,
-) => stepTowardWaveValue(form.value, getWaveValue(config, now));
+) => {
+  const elapsedSeconds = (now - config.steppedAt) / 1000;
+  const peakSlope = ((config.high - config.low) / 2) * config.angularVelocity;
+  const maxStep = Math.max(1, Math.ceil(peakSlope * elapsedSeconds));
+  const distance = getWaveValue(config, now) - form.value;
+
+  config.steppedAt = now;
+  return form.value + Math.max(-maxStep, Math.min(maxStep, distance));
+};
 
 const getNextDriftDelay = () =>
   randomBetween(DRIFT_MIN_DELAY_MS, DRIFT_MAX_DELAY_MS);
@@ -174,49 +177,40 @@ export const getDriftStep = (
   now: number,
 ) => getDriftValue(form.value, config, now);
 
-export const runModulationTick = <C>(
-  forms: MidiCCFormData[],
-  configs: Map<number, C>,
+export const createModulator = <C>(
   createConfig: (currentValue: number, now: number) => C,
   computeValue: (form: MidiCCFormData, config: C, now: number) => number,
-  now: number,
-  updateCCValues: (valuesById: Map<number, number>) => void,
-  sendCC: (midiChannel: number, midiCC: number, value: number) => void,
 ) => {
-  const liveIds = new Set(forms.map((form) => form.id));
-  configs.forEach((_config, id) => {
-    if (!liveIds.has(id)) configs.delete(id);
-  });
+  const configs = new Map<number, C>();
 
-  const valuesById = new Map<number, number>();
-  const messagesToSend: Array<{
-    midiChannel: number;
-    midiCC: number;
-    value: number;
-  }> = [];
-
-  forms.forEach((form) => {
-    let config = configs.get(form.id);
-    if (!config) {
-      config = createConfig(form.value, now);
-      configs.set(form.id, config);
-    }
-
-    const value = computeValue(form, config, now);
-    if (value === form.value) return;
-
-    valuesById.set(form.id, value);
-    messagesToSend.push({
-      midiChannel: form.midiChannel,
-      midiCC: form.midiCC,
-      value,
+  return (forms: MidiCCFormData[], now: number): CCMessage[] => {
+    const bindings = new Map(forms.map((form) => [bindingKey(form), form]));
+    configs.forEach((_config, key) => {
+      if (!bindings.has(key)) configs.delete(key);
     });
-  });
 
-  if (valuesById.size === 0) return;
+    const messages: CCMessage[] = [];
+    bindings.forEach((form, key) => {
+      let config = configs.get(key);
+      if (!config) {
+        config = createConfig(form.value, now);
+        configs.set(key, config);
+      }
 
-  updateCCValues(valuesById);
-  messagesToSend.forEach((message) => {
-    sendCC(message.midiChannel, message.midiCC, message.value);
-  });
+      const value = computeValue(form, config, now);
+      if (value === form.value) return;
+
+      const { midiChannel, midiCC } = form;
+      messages.push({ midiChannel, midiCC, value });
+    });
+
+    return messages;
+  };
 };
+
+export const MODULATORS = {
+  wave: () => createModulator(createWaveConfig, getWaveStep),
+  drift: () => createModulator(createDriftConfig, getDriftStep),
+};
+
+export type ModulationMode = keyof typeof MODULATORS;

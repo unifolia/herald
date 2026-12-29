@@ -2,11 +2,12 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { MidiCCFormData, MidiPCFormData } from "../types";
 import type { ParsedPreset } from "../util/presetIo";
 import {
+  alignSharedCCs,
   applyCCValues,
-  applyIncomingCC,
   getSharedMidiChannel,
   reconcileOrder,
   sortByOrder,
+  type CCMessage,
 } from "../util/blocks";
 
 const INITIAL_CC_ID = 1;
@@ -73,11 +74,14 @@ const usePresetBlocks = (initialBackgroundColor: string, maxBlocks: number) => {
     return map;
   }, [forms.inputs, pcForms]);
 
-  const handleIncomingCC = useCallback(
-    (channel: number, cc: number, value: number) => {
-      setForms((prev) => applyIncomingCC(prev, channel, cc, value));
-    },
-    [],
+  const updateCCValues = useCallback((messages: CCMessage[]) => {
+    setForms((prev) => applyCCValues(prev, messages));
+  }, []);
+
+  const setCCValue = useCallback(
+    (midiChannel: number, midiCC: number, value: number) =>
+      updateCCValues([{ midiChannel, midiCC, value }]),
+    [updateCCValues],
   );
 
   const handleReorder = useCallback((reorderedIds: number[]) => {
@@ -91,13 +95,15 @@ const usePresetBlocks = (initialBackgroundColor: string, maxBlocks: number) => {
 
   const handleGlobalMidiChannelChange = useCallback(
     (newGlobalChannel: number) => {
-      setForms((prev) => ({
-        ...prev,
-        inputs: prev.inputs.map((form) => ({
-          ...form,
-          midiChannel: newGlobalChannel,
-        })),
-      }));
+      setForms((prev) =>
+        alignSharedCCs({
+          ...prev,
+          inputs: prev.inputs.map((form) => ({
+            ...form,
+            midiChannel: newGlobalChannel,
+          })),
+        }),
+      );
       setPcForms((prev) =>
         prev.map((pc) => ({ ...pc, midiChannel: newGlobalChannel })),
       );
@@ -123,20 +129,25 @@ const usePresetBlocks = (initialBackgroundColor: string, maxBlocks: number) => {
 
     const id = nextIdRef.current++;
     const { backgroundColor, midiChannel } = getInheritedBlockDefaults();
-    setForms((prev) => ({
-      ...prev,
-      inputs: [
-        ...prev.inputs,
+    setForms((prev) =>
+      alignSharedCCs(
         {
-          id,
-          midiChannel,
-          midiCC: 1,
-          value: 64,
-          label: "MIDI Control Block",
-          backgroundColor,
+          ...prev,
+          inputs: [
+            ...prev.inputs,
+            {
+              id,
+              midiChannel,
+              midiCC: 1,
+              value: 64,
+              label: "MIDI Control Block",
+              backgroundColor,
+            },
+          ],
         },
-      ],
-    }));
+        id,
+      ),
+    );
     setFormOrder((prev) => [...prev, id]);
   }, [blockCount, getInheritedBlockDefaults, maxBlocks]);
 
@@ -173,12 +184,17 @@ const usePresetBlocks = (initialBackgroundColor: string, maxBlocks: number) => {
 
   const updateCCFormField = useCallback(
     (id: number, field: keyof MidiCCFormData, value: string | number) => {
-      setForms((prev) => ({
-        ...prev,
-        inputs: prev.inputs.map((form) =>
-          form.id === id ? { ...form, [field]: value } : form,
-        ),
-      }));
+      setForms((prev) => {
+        const next = {
+          ...prev,
+          inputs: prev.inputs.map((form) =>
+            form.id === id ? { ...form, [field]: value } : form,
+          ),
+        };
+        return field === "midiChannel" || field === "midiCC"
+          ? alignSharedCCs(next, id)
+          : next;
+      });
     },
     [],
   );
@@ -194,16 +210,12 @@ const usePresetBlocks = (initialBackgroundColor: string, maxBlocks: number) => {
     [],
   );
 
-  const updateCCValues = useCallback((valuesById: Map<number, number>) => {
-    setForms((prev) => applyCCValues(prev, valuesById));
-  }, []);
-
   const setPresetName = useCallback((name: string) => {
     setForms((prev) => ({ ...prev, name }));
   }, []);
 
   const setPresetState = useCallback((preset: ParsedPreset) => {
-    setForms({ name: preset.name, inputs: preset.inputs });
+    setForms(alignSharedCCs({ name: preset.name, inputs: preset.inputs }));
     setPcForms(preset.pcForms);
     setFormOrder(preset.formOrder);
     setPresetGeneration((generation) => generation + 1);
@@ -224,7 +236,7 @@ const usePresetBlocks = (initialBackgroundColor: string, maxBlocks: number) => {
     presetGeneration,
     allItems,
     allFormsById,
-    handleIncomingCC,
+    setCCValue,
     handleAddCCInput,
     handleAddPCInput,
     handleRemoveCCForm,

@@ -12,6 +12,7 @@ interface MidiCCFormProps {
     field: keyof MidiCCFormData,
     value: string | number,
   ) => void;
+  setCCValue: (channel: number, cc: number, value: number) => void;
   midiChannel: number;
   midiCC: number;
   value: number;
@@ -30,6 +31,7 @@ const MidiCCForm = memo(
     id,
     onRemove,
     updateCCFormField,
+    setCCValue,
     midiChannel,
     midiCC,
     value,
@@ -44,7 +46,7 @@ const MidiCCForm = memo(
   }: MidiCCFormProps) => {
     const handleValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const newValue = Number(e.target.value);
-      updateCCFormField(id, "value", newValue);
+      setCCValue(midiChannel, midiCC, newValue);
       sendCC(midiChannel, midiCC, newValue);
     };
 
